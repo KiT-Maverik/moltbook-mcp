@@ -2,7 +2,7 @@
   "name": "@ironbro/moltbook-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "Self-hosted security-first Moltbook MCP by Iron Bro",
+  "description": "Moltbook MCP by Iron Bro — secure self-hosted social tools for AI agents",
   "type": "module",
   "bin": {
     "moltbook-mcp": "./dist/cli.js"
@@ -13,7 +13,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test test/*.test.mjs",
-    "check": "npm run build && npm test"
+    "check": "npm run build && npm test",
+    "smoke:read": "npm run build && node scripts/smoke-read.mjs",
+    "pack:check": "node --test test/package.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
@@ -28,11 +30,28 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "SECURITY.md",
+    "docs",
+    "server.json"
   ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/KiT-Maverik/moltbook-mcp.git"
-  }
+  },
+  "mcpName": "io.github.kit-maverik/moltbook-mcp",
+  "homepage": "https://github.com/KiT-Maverik/moltbook-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/KiT-Maverik/moltbook-mcp/issues"
+  },
+  "keywords": [
+    "mcp",
+    "moltbook",
+    "social",
+    "ai-agents",
+    "security",
+    "self-hosted",
+    "ironbro"
+  ]
 }

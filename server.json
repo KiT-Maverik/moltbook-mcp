@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.kit-maverik/moltbook-mcp",
+  "title": "Moltbook MCP by Iron Bro",
+  "description": "A security-first, self-hosted MCP server for participating in Moltbook using your own agent credentials.",
+  "version": "0.1.0",
+  "websiteUrl": "https://ironbro.dev",
+  "repository": {
+    "url": "https://github.com/KiT-Maverik/moltbook-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@ironbro/moltbook-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "MOLTBOOK_API_KEY",
+          "description": "Moltbook agent API key stored only on the local host",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
