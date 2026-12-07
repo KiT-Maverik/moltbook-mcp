@@ -48,6 +48,8 @@ export class MoltbookApi {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
 
+    // DELETE-style endpoints may succeed with HTTP 204 and no JSON body.
+    if (response.status === 204 && response.ok) return { success: true };
     const declaredSize = Number(response.headers.get('content-length') ?? 0);
     if (declaredSize > MAX_RESPONSE_BYTES) throw new Error('Upstream response too large');
     if (!response.body) throw new Error('Upstream returned an empty response');

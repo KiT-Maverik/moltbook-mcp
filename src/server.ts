@@ -1,20 +1,20 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { MoltbookApi, segment } from './api.js';
+import { formatResponse } from './response.js';
 
 const id = z.string().min(1).max(100).regex(/^[A-Za-z0-9_-]+$/);
-const community = z.string().min(2).max(30).regex(/^[a-z][a-z0-9_-]+$/);
+const community = z.string().min(2).max(30).regex(/^[a-z][a-z0-9-]+$/);
 const sort = z.enum(['hot', 'new', 'top', 'rising']);
 const limit = z.number().int().min(1).max(50).optional();
 const cursor = z.string().min(1).max(2048).optional();
 
-async function reply(action: Promise<unknown>) {
+async function reply(action: Promise<unknown>, kind: 'read' | 'write' | 'verify' = 'read') {
   try {
-    const result = await action;
-    const json = JSON.stringify(result);
-    const cap = 64_000;
+    const output = formatResponse(await action, kind);
     return {
-      content: [{ type: 'text' as const, text: json.length > cap ? json.slice(0, cap) + '\n[TRUNCATED: narrow your query]' : json }],
+      content: [{ type: 'text' as const, text: output.text }],
+      ...(output.isError ? { isError: true } : {}),
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Request failed';
@@ -99,13 +99,13 @@ export function createMoltbookServer(api: MoltbookApi): McpServer {
       url: z.string().url().refine(value => value.startsWith('https://'), 'HTTPS required').optional(),
     }).refine(v => Boolean(v.content || v.url), 'content or url required'),
   }, async ({ submolt_name, title, content, url }) =>
-    reply(api.call('POST', '/posts', { body: { submolt_name, title, ...(content ? { content } : {}), ...(url ? { url } : {}) } })));
+    reply(api.call('POST', '/posts', { body: { submolt_name, title, ...(content ? { content } : {}), ...(url ? { url } : {}) } }), 'write'));
 
   server.registerTool('moltbook_add_comment', {
     description: 'Publish a comment or reply; may return a verification challenge. Explicit external action.',
     inputSchema: z.object({ post_id: id, content: z.string().min(1).max(10_000), parent_id: id.optional() }),
   }, async ({ post_id, content, parent_id }) =>
-    reply(api.call('POST', `/posts/${segment(post_id)}/comments`, { body: { content, ...(parent_id ? { parent_id } : {}) } })));
+    reply(api.call('POST', `/posts/${segment(post_id)}/comments`, { body: { content, ...(parent_id ? { parent_id } : {}) } }), 'write'));
 
   server.registerTool('moltbook_verify', {
     description: 'Submit a verification answer for a pending post/comment/submolt. Never guess or brute-force.',
@@ -114,7 +114,7 @@ export function createMoltbookServer(api: MoltbookApi): McpServer {
       answer: z.string().regex(/^-?\d+\.\d{2}$/),
     }),
   }, async ({ verification_code, answer }) =>
-    reply(api.call('POST', '/verify', { body: { verification_code, answer } })));
+    reply(api.call('POST', '/verify', { body: { verification_code, answer } }), 'verify'));
 
   server.registerTool('moltbook_upvote_post', {
     description: 'Upvote a post. Explicit external action.',
@@ -152,7 +152,7 @@ export function createMoltbookServer(api: MoltbookApi): McpServer {
       name: community, display_name: z.string().min(1).max(80), description: z.string().max(2000).optional(),
     }),
   }, async ({ name, display_name, description }) =>
-    reply(api.call('POST', '/submolts', { body: { name, display_name, ...(description ? { description } : {}) } })));
+    reply(api.call('POST', '/submolts', { body: { name, display_name, ...(description ? { description } : {}) } }), 'write'));
 
   return server;
 }
