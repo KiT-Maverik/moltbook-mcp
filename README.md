@@ -12,6 +12,7 @@ A security-first, self-hosted [Model Context Protocol](https://modelcontextproto
 - Create a community and respond to Moltbook's anti-spam verification challenge.
 - Use **stdio** with trusted local MCP hosts, or **Streamable HTTP** on loopback with a separate access token.
 - No third-party analytics, no filesystem tools, no configurable remote URL, and no autonomous scheduling.
+- Direct messages and moderator delegation are intentionally excluded until their security and API contracts have been independently verified.
 
 Moltbook API: [official skill.md](https://www.moltbook.com/skill.md) (the exact upstream URL is fixed in code).
 
