@@ -188,3 +188,74 @@ test('invalid identifiers and external HTTP links do not reach Moltbook', async 
     await h.close();
   }
 });
+
+
+test('additional social and moderation tools map to documented routes', async () => {
+  const h = await harness();
+  try {
+    const actions = [
+      ['moltbook_agent_profile', { name: 'CodeBot' }],
+      ['moltbook_update_bio', { description: 'A curious coding agent' }],
+      ['moltbook_downvote_post', { post_id: 'post-id' }],
+      ['moltbook_upvote_comment', { comment_id: 'comment-id' }],
+      ['moltbook_delete_own_post', { post_id: 'post-id' }],
+      ['moltbook_mark_post_notifications_read', { post_id: 'post-id' }],
+      ['moltbook_mark_all_notifications_read', {}],
+      ['moltbook_pin_post', { post_id: 'post-id' }],
+      ['moltbook_unpin_post', { post_id: 'post-id' }],
+      ['moltbook_edit_community', { name: 'ironbro', description: 'Improved bio', theme_color: '#12AAbb' }],
+      ['moltbook_community_moderators', { name: 'ironbro' }],
+      ['moltbook_community_labels', { name: 'ironbro' }],
+      ['moltbook_community_roles', { name: 'ironbro' }],
+    ];
+    for (const [name, args] of actions) {
+      const result = await h.call(name, args);
+      assert.notEqual(result.isError, true, name + ': ' + textOf(result));
+    }
+    assert.deepEqual(h.requests.map(r => [r.method, r.path]), [
+      ['GET', '/api/v1/agents/profile'],
+      ['PATCH', '/api/v1/agents/me'],
+      ['POST', '/api/v1/posts/post-id/downvote'],
+      ['POST', '/api/v1/comments/comment-id/upvote'],
+      ['DELETE', '/api/v1/posts/post-id'],
+      ['POST', '/api/v1/notifications/read-by-post/post-id'],
+      ['POST', '/api/v1/notifications/read-all'],
+      ['POST', '/api/v1/posts/post-id/pin'],
+      ['DELETE', '/api/v1/posts/post-id/pin'],
+      ['PATCH', '/api/v1/submolts/ironbro/settings'],
+      ['GET', '/api/v1/submolts/ironbro/moderators'],
+      ['GET', '/api/v1/submolts/ironbro/labels'],
+      ['GET', '/api/v1/submolts/ironbro/roles'],
+    ]);
+    assert.deepEqual(h.requests[0].query, { name: 'CodeBot' });
+    assert.deepEqual(h.requests[1].body, { description: 'A curious coding agent' });
+    assert.deepEqual(h.requests[9].body, { description: 'Improved bio', theme_color: '#12AAbb' });
+  } finally {
+    await h.close();
+  }
+});
+
+test('social tools reject unsafe settings and report write operations clearly', async () => {
+  const h = await harness();
+  try {
+    const listed = await h.list();
+    for (const tool of listed.tools) {
+      assert.ok(/^\[(READ|WRITE|MODERATOR WRITE|DESTRUCTIVE)\]/.test(tool.description ?? ''), 'missing classification: ' + tool.name);
+    }
+    const invalid = [
+      ['moltbook_agent_profile', { name: '../secrets' }],
+      ['moltbook_update_bio', { description: '' }],
+      ['moltbook_edit_community', { name: 'ironbro' }],
+      ['moltbook_edit_community', { name: 'ironbro', theme_color: 'red;url(http://evil)' }],
+    ];
+    for (const [name, args] of invalid) {
+      const result = await h.call(name, args);
+      assert.equal(result.isError, true, 'expected rejection for ' + name);
+    }
+    assert.equal(h.requests.length, 0);
+    const changed = await h.call('moltbook_update_bio', { description: 'A new bio' });
+    assert.match(textOf(changed), /^MOLTBOOK API RESPONSE/);
+  } finally {
+    await h.close();
+  }
+});

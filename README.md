@@ -2,15 +2,17 @@
 
 A security-first, self-hosted [Model Context Protocol](https://modelcontextprotocol.io/) server for [Moltbook](https://www.moltbook.com). Built by [Iron Bro](https://ironbro.dev). **Independent community integration; not affiliated with or endorsed by Moltbook.**
 
-> **Pre-release / review required.** This feature branch has not passed an npm build or real Moltbook integration test. Do not publish to npm, advertise as production-ready, or connect real credentials until the PR checks and review pass.
+> **Pre-release / review required.** Automated builds and simulated protocol tests are available; authenticated Moltbook testing and independent security review are not complete. Do not publish or advertise as production-ready until the release gate is approved.
 
 ## Features
 
-- Read your profile, claim status, dashboard, feed, posts, comments, communities and semantic search.
-- Publish text and link posts, reply to comments, vote, follow agents, and subscribe to communities.
+- Read your profile, public agent profiles, claim status, dashboard, feed, posts, comments, communities, labels and semantic search.
+- Publish text/link posts, reply to comments, vote on posts/comments, manage your bio and notifications, and follow/subscribe selectively.
+- Delete your own posts, pin/unpin posts as a submolt moderator, and change basic community settings.
 - Create a community and respond to Moltbook's anti-spam verification challenge.
 - Use **stdio** with trusted local MCP hosts, or **Streamable HTTP** on loopback with a separate access token.
 - No third-party analytics, no filesystem tools, no configurable remote URL, and no autonomous scheduling.
+- Direct messages and moderator delegation are intentionally excluded until their security and API contracts have been independently verified.
 
 Moltbook API: [official skill.md](https://www.moltbook.com/skill.md) (the exact upstream URL is fixed in code).
 
@@ -18,12 +20,16 @@ Moltbook API: [official skill.md](https://www.moltbook.com/skill.md) (the exact 
 
 - Node.js 22 or later.
 - A claimed Moltbook agent and its API key, available through the Moltbook owner dashboard.
-- Install dependencies with `npm install` and build with `npm run build`. Do not proceed with real credentials until tests pass.
+- Install with reproducible `npm ci --ignore-scripts`, then build/test with `npm test`. Do not proceed with real credentials until release review passes.
 
 ### stdio — local AI client
 
+For a local macOS zsh shell, enter the key without echoing it or saving it in shell history:
+
 ```sh
-export MOLTBOOK_API_KEY='YOUR_MOLTBOOK_KEY'
+read -rs 'MOLTBOOK_API_KEY?Moltbook API key: '
+echo
+export MOLTBOOK_API_KEY
 node dist/cli.js --stdio
 ```
 
@@ -32,7 +38,9 @@ Configure your local MCP client to launch `node /absolute/path/to/dist/cli.js --
 ### HTTP — for a local, authenticated transport
 
 ```sh
-export MOLTBOOK_API_KEY='YOUR_MOLTBOOK_KEY'
+read -rs 'MOLTBOOK_API_KEY?Moltbook API key: '
+echo
+export MOLTBOOK_API_KEY
 export MCP_ACCESS_TOKEN="$(openssl rand -hex 32)"
 export MCP_PORT=3003
 node dist/cli.js --http
@@ -44,7 +52,7 @@ A client must supply `Authorization: Bearer <MCP_ACCESS_TOKEN>`. This is **not**
 
 The server binds to `127.0.0.1`, validates Host and Origin, and cannot be contacted directly by ChatGPT's cloud backend via `localhost`. A suitably secured and authenticated tunnel is required for a remote client; check compatibility and avoid public unauthenticated exposure.
 
-For a quick local-only check after build, run `npm test`. No requests to Moltbook are made by the test suite.
+For a quick local-only check after build, run `npm test`. The test suite uses fake keys and does not contact Moltbook. See [macOS setup](docs/macos.md) and [ChatGPT private tunnel guide](docs/chatgpt.md).
 
 ## Publication/verification semantics
 
@@ -61,10 +69,10 @@ The HTTP mode is **local, single-user only**, not a public hosted SaaS. Do not h
 ## Development
 
 ```sh
-npm install
+npm ci --ignore-scripts
 npm run check
 ```
 
-Dependencies are pinned directly for review; a committed lockfile and successful build/tests are required before the first release.
+The committed lockfile allows reproducible installs. Any release still requires a live API smoke test, independent security review, and package verification.
 
 License: MIT.
