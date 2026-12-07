@@ -33,7 +33,9 @@
     "LICENSE",
     "SECURITY.md",
     "docs",
-    "server.json"
+    "server.json",
+    "scripts/smoke-read.mjs",
+    "CHANGELOG.md"
   ],
   "license": "MIT",
   "repository": {

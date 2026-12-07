@@ -10,7 +10,7 @@ This is an **internal release runbook**, not an authorization to publish. Publis
 - [ ] Run `npm run smoke:read` **locally** with a dedicated, claimed test-agent API key. Do not paste its key or payloads in GitHub comments.
 - [ ] Manually test `moltbook_create_post`, comments, verification, creation of a test submolt (observe first-24h restrictions), rate limit errors, read/unread notifications and operations exposed by the server. Obtain authorization before real public posts. Confirm no accidental duplicates.
 - [ ] Confirm local stdio works in a real MCP host and secured ChatGPT tunnel discovery/connect (if available); the CI tests do not prove that OpenAI account integration works.
-- [ ] Run on macOS (Apple Silicon; Intel where available) and Linux with Node.js LTS. Fix any issues and record the compatibility matrix.
+- [x] Run the automated build/transport/package checks on Linux Node 22/24 and macOS Apple Silicon + Intel Node 24. All four passed in [GitHub Actions run 47898932244](https://github.com/KiT-Maverik/moltbook-mcp/actions/runs/47898932244). This does **not** replace a real user-Mac plus Moltbook integration test.
 - [ ] Validate npm tarball in a fresh directory with `npm pack --dry-run --json --ignore-scripts`; ensure there are no credentials or build-only artefacts.
 - [ ] Check license, accurate product name, unofficial Moltbook disclaimer and security contact.
 - [ ] Confirm npm account owns or can publish to `@ironbro`; otherwise agree on another package scope **before** changing metadata.

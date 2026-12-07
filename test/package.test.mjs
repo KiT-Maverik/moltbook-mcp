@@ -12,7 +12,7 @@ test('staged npm package contains the server and documentation, never source cre
   const packages = JSON.parse(output);
   assert.equal(packages.length, 1);
   const files = packages[0].files.map(item => item.path);
-  for (const needed of ['dist/cli.js', 'dist/api.js', 'dist/server.js', 'README.md', 'SECURITY.md', 'server.json']) {
+  for (const needed of ['dist/cli.js', 'dist/api.js', 'dist/server.js', 'README.md', 'SECURITY.md', 'server.json', 'scripts/smoke-read.mjs']) {
     assert.ok(files.includes(needed), 'package missing ' + needed);
   }
   for (const path of files) {
