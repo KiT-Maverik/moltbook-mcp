@@ -20,3 +20,19 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Build and run security tests
         run: npm test
+  npm12:
+    name: npm 12 pack compatibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install npm 12
+        run: npm install --global npm@12 --ignore-scripts
+      - name: Check npm and node versions
+        run: node --version && npm --version
+      - name: Install pinned project dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run full test suite with npm 12
+        run: npm test

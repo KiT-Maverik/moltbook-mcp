@@ -3,15 +3,44 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
+
+/**
+ * npm <=11 returns an array; npm 12 returns a map keyed by package name.
+ * Reject unexpected output instead of silently accepting a missing package.
+ */
+function normalizeNpmPackResult(value, packageName) {
+  let result;
+  if (Array.isArray(value)) {
+    assert.equal(value.length, 1, 'expected exactly one npm pack result');
+    result = value[0];
+  } else if (value && typeof value === 'object' && !Array.isArray(value)) {
+    result = value[packageName];
+  }
+  assert.ok(result && typeof result === 'object',
+    'expected an npm pack result for ' + packageName + ' (npm 11 array or npm 12 named object)');
+  return result;
+}
+
+test('normalizes npm pack JSON from npm 11 and npm 12 without hiding invalid output', () => {
+  const sample = { name: '@ironbro/moltbook-mcp', files: [{ path: 'dist/cli.js' }] };
+  assert.deepEqual(normalizeNpmPackResult([sample], sample.name), sample);
+  assert.deepEqual(normalizeNpmPackResult({ [sample.name]: sample }, sample.name), sample);
+  assert.throws(() => normalizeNpmPackResult([], sample.name), /exactly one/);
+  assert.throws(() => normalizeNpmPackResult({ unexpected: sample }, sample.name), /expected an npm pack result/);
+});
+
 test('staged npm package contains the server and documentation, never source credentials', () => {
   const output = execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
     cwd: process.cwd(),
     encoding: 'utf8',
     timeout: 20_000,
   });
-  const packages = JSON.parse(output);
-  assert.equal(packages.length, 1);
-  const files = packages[0].files.map(item => item.path);
+  const parsed = JSON.parse(output);
+  const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+  const pkg = normalizeNpmPackResult(parsed, manifest.name);
+  assert.equal(pkg.name, manifest.name);
+  assert.ok(Array.isArray(pkg.files), 'npm pack result must contain a files array');
+  const files = pkg.files.map(item => item.path);
   for (const needed of ['dist/cli.js', 'dist/api.js', 'dist/server.js', 'README.md', 'SECURITY.md', 'server.json', 'scripts/smoke-read.mjs']) {
     assert.ok(files.includes(needed), 'package missing ' + needed);
   }
