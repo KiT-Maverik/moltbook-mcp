@@ -1,0 +1,20 @@
+name: Validate
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install dependencies (no lifecycle scripts)
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Build and run security tests
+        run: npm test
