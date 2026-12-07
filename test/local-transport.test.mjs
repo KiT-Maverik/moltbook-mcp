@@ -60,6 +60,18 @@ test('HTTP mode denies unauthenticated requests, foreign Origin/Host and allows 
     assert.equal(unauth.status, 401);
     const wrong = await fetch(endpoint, { method: 'POST', headers: { Authorization: 'Bearer wrong' } });
     assert.equal(wrong.status, 401);
+    const oversized = await fetch(endpoint, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payload: 'x'.repeat(270_000) }),
+    });
+    assert.equal(oversized.status, 413, 'oversized JSON-RPC requests must be rejected');
+    const wrongType = await fetch(endpoint, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'text/plain' },
+      body: 'not JSON',
+    });
+    assert.equal(wrongType.status, 415);
     const originDenied = await fetch(endpoint, {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token, Origin: 'https://untrusted.example' },
