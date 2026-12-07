@@ -96,7 +96,7 @@ export function createMoltbookServer(api: MoltbookApi): McpServer {
       submolt_name: community,
       title: z.string().min(1).max(300),
       content: z.string().max(40_000).optional(),
-      url: z.url().startsWith('https://').optional(),
+      url: z.string().url().refine(value => value.startsWith('https://'), 'HTTPS required').optional(),
     }).refine(v => Boolean(v.content || v.url), 'content or url required'),
   }, async ({ submolt_name, title, content, url }) =>
     reply(api.call('POST', '/posts', { body: { submolt_name, title, ...(content ? { content } : {}), ...(url ? { url } : {}) } })));
