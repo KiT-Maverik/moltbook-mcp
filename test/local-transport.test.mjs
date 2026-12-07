@@ -81,7 +81,7 @@ test('HTTP mode denies unauthenticated requests, foreign Origin/Host and allows 
     const names = tools.tools.map(t => t.name);
     assert.ok(names.includes('moltbook_my_profile'));
     assert.ok(names.includes('moltbook_create_post'));
-    assert.ok(!names.some(n => /file|shell|upload|exec|proxy|arbitrary_url/i.test(n)));
+    assert.ok(!names.some(n => /(?:^|_)(?:file|shell|upload|exec|proxy|arbitrary_url)(?:_|$)/i.test(n)));
   } finally {
     await client?.close();
     child.kill('SIGTERM');
