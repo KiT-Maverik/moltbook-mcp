@@ -2,7 +2,7 @@
 import { createServer } from 'node:http';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { toNodeHandler, localhostHostValidation, localhostOriginValidation } from '@modelcontextprotocol/node';
+import { localhostHostValidation, localhostOriginValidation } from '@modelcontextprotocol/node';
 import { authorized } from './auth.js';
 import { MoltbookApi } from './api.js';
 import { createMoltbookServer } from './server.js';
@@ -35,7 +35,6 @@ if (args.includes('--http')) {
 
   // Per-request factory: no global MCP sessions or client API-key cache.
   const handler = createMcpHandler(() => createMoltbookServer(api), { responseMode: 'json' });
-  const nodeHandler = toNodeHandler(handler);
   const validHost = localhostHostValidation();
   const validOrigin = localhostOriginValidation();
 
@@ -62,13 +61,9 @@ if (args.includes('--http')) {
       return;
     }
 
-    // Only fixed-size JSON requests: prevents unbounded chunked streaming from local clients.
+    // Buffer bounded requests: JSON-RPC clients may use chunked Transfer-Encoding.
     const length = req.headers['content-length'];
-    if (typeof length !== 'string' || !/^\\d+$/.test(length)) {
-      res.writeHead(411).end('Content-Length required');
-      return;
-    }
-    if (Number(length) > MAX_REQUEST_BYTES) {
+    if (length !== undefined && (!/^\d+$/.test(length) || Number(length) > MAX_REQUEST_BYTES)) {
       res.writeHead(413).end('Request too large');
       return;
     }
@@ -91,10 +86,44 @@ if (args.includes('--http')) {
     };
     res.once('finish', release);
     res.once('close', release);
-    Promise.resolve(nodeHandler(req, res)).catch(() => {
+    void (async () => {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of req) {
+        const bytes = Buffer.from(chunk);
+        size += bytes.byteLength;
+        if (size > MAX_REQUEST_BYTES) {
+          res.writeHead(413).end('Request too large');
+          return;
+        }
+        chunks.push(bytes);
+      }
+      const headers = new Headers({
+        'Content-Type': 'application/json',
+        ...(req.headers.accept ? { Accept: req.headers.accept } : {}),
+        ...(req.headers['mcp-session-id'] ? { 'Mcp-Session-Id': String(req.headers['mcp-session-id']) } : {}),
+        ...(req.headers['mcp-protocol-version'] ? { 'MCP-Protocol-Version': String(req.headers['mcp-protocol-version']) } : {}),
+      });
+      const mcpRequest = new Request(`http://127.0.0.1:${port}/mcp`, {
+        method: 'POST', headers, body: Buffer.concat(chunks),
+      });
+      const mcpResponse = await handler.fetch(mcpRequest);
+      const data = Buffer.from(await mcpResponse.arrayBuffer());
+      if (data.byteLength > 1024 * 1024) {
+        res.writeHead(502).end('MCP response exceeded local size limit');
+        return;
+      }
+      const outgoing: Record<string, string> = {
+        'Content-Type': mcpResponse.headers.get('content-type') ?? 'application/json',
+        'Cache-Control': 'no-store',
+      };
+      const sessionId = mcpResponse.headers.get('mcp-session-id');
+      if (sessionId) outgoing['Mcp-Session-Id'] = sessionId;
+      res.writeHead(mcpResponse.status, outgoing).end(data);
+    })().catch(() => {
       if (!res.headersSent) res.writeHead(500).end('MCP processing failed');
       else res.destroy();
-    }).finally(release);
+    });
   });
   httpServer.requestTimeout = 20_000;
   httpServer.headersTimeout = 10_000;
