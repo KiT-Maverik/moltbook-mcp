@@ -1,8 +1,6 @@
 name: Manual platform compatibility
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [develop]
 permissions:
   contents: read
 jobs:
