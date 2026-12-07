@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createServer } from 'node:http';
-import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
+import { createMcpHandler } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { toNodeHandler, localhostHostValidation, localhostOriginValidation } from '@modelcontextprotocol/node';
 import { authorized } from './auth.js';
@@ -39,18 +39,67 @@ if (args.includes('--http')) {
   const validHost = localhostHostValidation();
   const validOrigin = localhostOriginValidation();
 
-  const httpServer = createServer((req, res) => {
+  // Local HTTP is single-tenant; reject oversized, unframed and excessive requests.
+  const MAX_REQUEST_BYTES = 256 * 1024;
+  const MAX_CONCURRENT = 8;
+  const MAX_REQUESTS_PER_MINUTE = 100;
+  let inFlight = 0;
+  let requestTimes: number[] = [];
+
+  const httpServer = createServer({ maxHeaderSize: 8192 }, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     if (!validHost(req, res) || !validOrigin(req, res)) return;
     if (req.url !== '/mcp') {
       res.writeHead(404).end('Not found');
       return;
     }
     if (!authorized(req.headers.authorization, token)) {
-      res.writeHead(401, { 'WWW-Authenticate': 'Bearer', 'Cache-Control': 'no-store' }).end();
+      res.writeHead(401, { 'WWW-Authenticate': 'Bearer' }).end();
       return;
     }
-    void nodeHandler(req, res);
+    if (req.method !== 'POST') {
+      res.writeHead(405, { Allow: 'POST' }).end('Method not allowed');
+      return;
+    }
+
+    // Only fixed-size JSON requests: prevents unbounded chunked streaming from local clients.
+    const length = req.headers['content-length'];
+    if (typeof length !== 'string' || !/^\\d+$/.test(length)) {
+      res.writeHead(411).end('Content-Length required');
+      return;
+    }
+    if (Number(length) > MAX_REQUEST_BYTES) {
+      res.writeHead(413).end('Request too large');
+      return;
+    }
+    const type = req.headers['content-type']?.split(';')[0]?.trim().toLowerCase();
+    if (type !== 'application/json') {
+      res.writeHead(415).end('JSON required');
+      return;
+    }
+    const now = Date.now();
+    requestTimes = requestTimes.filter(time => time > now - 60_000);
+    if (requestTimes.length >= MAX_REQUESTS_PER_MINUTE || inFlight >= MAX_CONCURRENT) {
+      res.writeHead(429, { 'Retry-After': '30' }).end('Local MCP capacity exceeded');
+      return;
+    }
+    requestTimes.push(now);
+    inFlight++;
+    let finished = false;
+    const release = () => {
+      if (!finished) { finished = true; inFlight--; }
+    };
+    res.once('finish', release);
+    res.once('close', release);
+    Promise.resolve(nodeHandler(req, res)).catch(() => {
+      if (!res.headersSent) res.writeHead(500).end('MCP processing failed');
+      else res.destroy();
+    }).finally(release);
   });
+  httpServer.requestTimeout = 20_000;
+  httpServer.headersTimeout = 10_000;
+  httpServer.keepAliveTimeout = 5_000;
+  httpServer.maxRequestsPerSocket = 100;
   httpServer.listen(port, '127.0.0.1', () => {
     process.stderr.write(`Moltbook MCP listening at http://127.0.0.1:${port}/mcp (local only)\n`);
   });
