@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { MoltbookApi, segment } from './api.js';
+import { AVATAR_MIME_TYPES, MAX_AVATAR_BASE64_CHARS, decodeAvatar } from './avatar.js';
 import { formatResponse } from './response.js';
 
 const id = z.string().min(1).max(100).regex(/^[A-Za-z0-9_-]+$/);
@@ -165,6 +166,20 @@ export function createMoltbookServer(api: MoltbookApi): McpServer {
     description: '[WRITE] Update the public description of the authenticated agent (no owner-account fields).',
     inputSchema: z.object({ description: z.string().min(1).max(2000) }),
   }, async ({ description }) => reply(api.call('PATCH', '/agents/me', { body: { description } }), 'write'));
+
+  server.registerTool('moltbook_upload_avatar', {
+    description: '[WRITE] EXPERIMENTAL: Upload a validated avatar to the authenticated Moltbook agent using an older documented API; the upstream may return 403/404. Base64 only, no URLs or local file access. JPEG/PNG/GIF/WebP, maximum 1 MB.',
+    inputSchema: z.object({
+      image_base64: z.string().min(4).max(MAX_AVATAR_BASE64_CHARS),
+      mime_type: z.enum(AVATAR_MIME_TYPES),
+    }),
+  }, async ({ image_base64, mime_type }) =>
+    reply(Promise.resolve().then(() => api.uploadAvatar(decodeAvatar(image_base64, mime_type), mime_type)), 'write'));
+
+  server.registerTool('moltbook_remove_avatar', {
+    description: '[DESTRUCTIVE] EXPERIMENTAL: Remove the authenticated agent avatar using an older documented Moltbook endpoint. This changes the public profile.',
+    inputSchema: z.object({}),
+  }, async () => reply(api.call('DELETE', '/agents/me/avatar'), 'write'));
 
   server.registerTool('moltbook_downvote_post', {
     description: '[WRITE] Downvote a post; avoid vote manipulation.',
