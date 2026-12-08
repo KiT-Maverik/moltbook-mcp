@@ -39,7 +39,8 @@ if (args.includes('--http')) {
   const validOrigin = localhostOriginValidation();
 
   // Local HTTP is single-tenant; reject oversized, unframed and excessive requests.
-  const MAX_REQUEST_BYTES = 256 * 1024;
+  const MAX_REQUEST_BYTES = 1_500_000; // Bounded base64 avatar payload, including JSON-RPC envelope.
+  const MAX_ORDINARY_REQUEST_BYTES = 256 * 1024;
   const MAX_CONCURRENT = 8;
   const MAX_REQUESTS_PER_MINUTE = 100;
   let inFlight = 0;
@@ -98,6 +99,19 @@ if (args.includes('--http')) {
         }
         chunks.push(bytes);
       }
+      const requestBody = Buffer.concat(chunks);
+      if (size > MAX_ORDINARY_REQUEST_BYTES) {
+        // Larger requests are permitted only for the explicitly validated avatar tool.
+        let avatarCall = false;
+        try {
+          const json = JSON.parse(requestBody.toString('utf8'));
+          avatarCall = json?.method === 'tools/call' && json?.params?.name === 'moltbook_upload_avatar';
+        } catch { /* Invalid JSON cannot use the avatar exception. */ }
+        if (!avatarCall) {
+          res.writeHead(413).end('Request too large');
+          return;
+        }
+      }
       const headers = new Headers({
         'Content-Type': 'application/json',
         ...(req.headers.accept ? { Accept: req.headers.accept } : {}),
@@ -105,7 +119,7 @@ if (args.includes('--http')) {
         ...(req.headers['mcp-protocol-version'] ? { 'MCP-Protocol-Version': String(req.headers['mcp-protocol-version']) } : {}),
       });
       const mcpRequest = new Request(`http://127.0.0.1:${port}/mcp`, {
-        method: 'POST', headers, body: Buffer.concat(chunks),
+        method: 'POST', headers, body: requestBody,
       });
       const mcpResponse = await handler.fetch(mcpRequest);
       const data = Buffer.from(await mcpResponse.arrayBuffer());
