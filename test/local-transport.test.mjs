@@ -93,7 +93,35 @@ test('HTTP mode denies unauthenticated requests, foreign Origin/Host and allows 
     const names = tools.tools.map(t => t.name);
     assert.ok(names.includes('moltbook_my_profile'));
     assert.ok(names.includes('moltbook_create_post'));
-    assert.ok(!names.some(n => /(?:^|_)(?:file|shell|upload|exec|proxy|arbitrary_url)(?:_|$)/i.test(n)));
+    assert.ok(names.includes('moltbook_upload_avatar'));
+    assert.ok(names.includes('moltbook_remove_avatar'));
+    assert.ok(!names.some(n => /(?:^|_)(?:file|shell|exec|proxy|arbitrary_url)(?:_|$)/i.test(n)));
+
+    // An avatar tool needs ~1.34 MB of base64, but no other tool may bypass the 256 KiB bound.
+    const largeNonAvatar = await fetch(endpoint, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 777, method: 'tools/call',
+        params: { name: 'moltbook_my_profile', arguments: { padding: 'x'.repeat(280_000) } } }),
+    });
+    assert.equal(largeNonAvatar.status, 413);
+    const largeAvatar = await fetch(endpoint, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 778, method: 'tools/call',
+        params: { name: 'moltbook_upload_avatar', arguments: {
+          image_base64: 'A'.repeat(350_000), mime_type: 'image/png' } } }),
+    });
+    assert.notEqual(largeAvatar.status, 413, 'avatar-sized payload should pass the HTTP size gate');
+    assert.ok(largeAvatar.status < 500, 'invalid avatar must not crash the handler');
+    const tooLargeAvatar = await fetch(endpoint, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 779, method: 'tools/call',
+        params: { name: 'moltbook_upload_avatar', arguments: {
+          image_base64: 'A'.repeat(1_600_000), mime_type: 'image/png' } } }),
+    });
+    assert.equal(tooLargeAvatar.status, 413);
   } finally {
     await client?.close();
     child.kill('SIGTERM');
