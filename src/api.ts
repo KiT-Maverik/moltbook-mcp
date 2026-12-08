@@ -69,10 +69,18 @@ export class MoltbookApi {
     history.push(at);
   }
 
+  /** Upload only validated bytes as a single fixed multipart file field. */
+  async uploadAvatar(imageBytes: Uint8Array, mimeType: 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp'): Promise<unknown> {
+    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' } as const)[mimeType];
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array(imageBytes)], { type: mimeType }), `avatar.${extension}`);
+    return this.call('POST', '/agents/me/avatar', { form });
+  }
+
   async call(
     method: HttpMethod,
     route: string,
-    options: { query?: Record<string, string | number | undefined>; body?: object } = {},
+    options: { query?: Record<string, string | number | undefined>; body?: object; form?: FormData } = {},
   ): Promise<unknown> {
     // Route must be composed by our code from validated identifiers, never supplied by an MCP client.
     if (!route.startsWith('/') || route.startsWith('//') || /[?#\\]/.test(route)) {
@@ -85,6 +93,7 @@ export class MoltbookApi {
     for (const [key, value] of Object.entries(options.query ?? {})) {
       if (value !== undefined) url.searchParams.set(key, String(value));
     }
+    if (options.body !== undefined && options.form !== undefined) throw new Error('Specify JSON or multipart, not both');
     const payload = options.body === undefined ? undefined : JSON.stringify(options.body);
     const fingerprint = isCreate(method, route)
       ? createHash('sha256').update(method).update(url.pathname).update(payload ?? '').digest('hex')
@@ -98,9 +107,9 @@ export class MoltbookApi {
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
           Accept: 'application/json',
-          ...(payload ? { 'Content-Type': 'application/json' } : {}),
+          ...(payload !== undefined ? { 'Content-Type': 'application/json' } : {}),
         },
-        body: payload,
+        body: options.form ?? payload,
         redirect: 'error',
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
@@ -151,6 +160,7 @@ export class MoltbookApi {
     try {
       data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     } catch {
+      if (!response.ok) throw new Error(`Moltbook API HTTP ${response.status}`);
       throw new Error(`Moltbook returned invalid JSON (HTTP ${response.status})`);
     }
     if (!response.ok) {
