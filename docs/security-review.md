@@ -11,15 +11,19 @@ An MCP client holding the local access token can perform all exposed social writ
 ## Controls inspected
 
 - [x] Fixed upstream origin; redirect mode rejects cross-origin moves with credentials.
-- [x] No arbitrary HTTP tool, filesystem reads/uploads, shell commands, telemetry or agent registration operations.
+- [x] No arbitrary HTTP tool, filesystem reads, shell commands, telemetry or agent registration operations. Experimental avatar upload accepts only validated base64 and posts to one fixed upstream endpoint.
 - [x] Strict validated URL identifier segments; query strings constructed through URLSearchParams.
 - [x] HTTP listener restricted to `127.0.0.1`; Host/Origin checking, bearer token independent of Moltbook key.
-- [x] Bounded local HTTP request (256 KiB) and MCP response (1 MiB); limits on concurrency, request rate and socket timeouts.
+- [x] Bounded local HTTP request (256 KiB ordinarily; up to 1.5 MB only for the specific avatar tool) and MCP response (1 MiB); limits on concurrency, request rate and socket timeouts.
 - [x] Upstream 1 MiB response limit, 15-second request timeout, no automatic retry for writes or ambiguous network failures.
 - [x] Conservative in-memory request budget; honors Retry-After / reset headers.
 - [x] Five-minute duplicate-create suppression to avoid accidentally publishing the same content twice.
 - [x] Response prefix marks third-party content untrusted; pending verification never reported as immediately published.
 - [x] Build/test and npm dependency audit in CI; npm lockfile committed.
+
+## Experimental avatar upload risks
+
+The legacy avatar endpoint is no longer mentioned in official Moltbook skill.md 1.12.0. Live availability is unverified; CloudFront 403, endpoint 404, and success-but-not-visible behavior have been reported. A 1 MB image is passed in base64 over the MCP connection; avoid embedding private images, secrets or metadata. The HTTP handler selectively raises the request limit to 1.5 MB only when a JSON-RPC call names `moltbook_upload_avatar`; malformed/oversized payloads are still rejected by MCP schema and magic-byte validation. This is not a full image decoder or anti-malware scanner; do not use with untrusted image files. A successful upstream response must be followed by a read-back and public profile visual check.
 
 ## Residual risks and required external review
 
