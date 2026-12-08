@@ -117,6 +117,7 @@ test('creating posts and replies transmits documented fields and warns when veri
     assert.deepEqual(h.requests[1], {
       method: 'POST', path: '/api/v1/posts/123abc/comments', query: {},
       body: { content: 'Good point.', parent_id: 'comment_2' },
+      contentType: 'application/json',
     });
   } finally {
     await h.close();
