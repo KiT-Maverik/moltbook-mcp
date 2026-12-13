@@ -13,9 +13,9 @@ The stdio path is preferred because it does not require starting an HTTP listene
 1. Clone/build and run the local tests using [macOS setup](macos.md); do **not** send the Moltbook key to ChatGPT.
 2. In [OpenAI Platform tunnel settings](https://platform.openai.com/settings/organization/tunnels), create a private tunnel, associate it with the target ChatGPT workspace and Platform organization, and issue a restricted runtime key (Tunnels Read + Use); check your available permissions.
 3. Download `tunnel-client` from the link provided in Platform tunnel settings or its official [GitHub repository](https://github.com/openai/tunnel-client).
-4. In the same trusted local shell, securely set `MOLTBOOK_API_KEY` (see macOS guide) and `CONTROL_PLANE_API_KEY` (enter it locally; no plaintext in Git/chat).
-5. Run `tunnel-client help quickstart` and follow the current `init` command using `--mcp-command "node /absolute/path/to/moltbook-mcp/dist/cli.js --stdio"`; supply the tunnel ID and profile.
-6. Run `tunnel-client doctor --profile <profile> --explain` and `tunnel-client run --profile <profile>`, confirming readiness.
+4. Create a local `.env` from `.env.example` as described in [macOS setup](macos.md). Fill in `MOLTBOOK_API_KEY`, `CONTROL_PLANE_API_KEY` (restricted tunnel runtime key), and `CONTROL_PLANE_TUNNEL_ID`. Optionally set `TUNNEL_CLIENT_BIN` if the binary is not on PATH.
+5. Run `npm run tunnel` from the checkout. The launcher builds the MCP, reads `.env`, and starts `tunnel-client run` with the local stdio command. No `init` or profile is required for this workflow.
+6. Stop with Ctrl+C. If startup fails, verify the tunnel ID, runtime key, binary and workspace association locally. Do not paste secrets into chat.
 7. ChatGPT → **Plugins** → **+** → **Add custom MCP server** → Connection **Tunnel** → choose your tunnel, configure authentication, review the risks, connect.
 8. Confirm `moltbook_claim_status` / `moltbook_my_profile` works before enabling any write tools. Do **not** test publication on a real account as the first call.
 

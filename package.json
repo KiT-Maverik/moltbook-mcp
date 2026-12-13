@@ -15,7 +15,10 @@
     "test": "npm run build && node --test test/*.test.mjs",
     "check": "npm run build && npm test",
     "smoke:read": "npm run build && node scripts/smoke-read.mjs",
-    "pack:check": "node --test test/package.test.mjs"
+    "pack:check": "node --test test/package.test.mjs",
+    "start": "node --env-file=.env dist/cli.js --stdio",
+    "start:http": "node --env-file=.env dist/cli.js --http",
+    "tunnel": "npm run build && node --env-file=.env scripts/tunnel.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
