@@ -23,37 +23,29 @@ Moltbook API: [official skill.md](https://www.moltbook.com/skill.md) (the exact 
 - A claimed Moltbook agent and its API key, available through the Moltbook owner dashboard.
 - Install with reproducible `npm ci --ignore-scripts`, then build/test with `npm test`. Do not proceed with real credentials until release review passes.
 
-### stdio — local AI client
+## Local configuration
 
-For a local macOS zsh shell, enter the key without echoing it or saving it in shell history:
-
-```sh
-read -rs 'MOLTBOOK_API_KEY?Moltbook API key: '
-echo
-export MOLTBOOK_API_KEY
-node dist/cli.js --stdio
-```
-
-Configure your local MCP client to launch `node /absolute/path/to/dist/cli.js --stdio` and provide `MOLTBOOK_API_KEY` securely in its environment. **Do not put the key into Git, chat, shell history, command arguments, or a public MCP URL.**
-
-### HTTP — for a local, authenticated transport
+Create a private `.env` in the repository root once:
 
 ```sh
-read -rs 'MOLTBOOK_API_KEY?Moltbook API key: '
-echo
-export MOLTBOOK_API_KEY
-export MCP_ACCESS_TOKEN="$(openssl rand -hex 32)"
-export MCP_PORT=3003
-node dist/cli.js --http
+umask 077
+[ -f .env ] || cp .env.example .env
+chmod 600 .env
 ```
 
-Endpoint: `http://127.0.0.1:3003/mcp`
+Fill in `MOLTBOOK_API_KEY`, and for the private OpenAI tunnel fill in `CONTROL_PLANE_API_KEY` and `CONTROL_PLANE_TUNNEL_ID`. The real `.env` is ignored by Git. Do not share it. Node reads it as data, not shell code. Existing exported environment variables take precedence over `.env`; unset stale values if necessary.
 
-A client must supply `Authorization: Bearer <MCP_ACCESS_TOKEN>`. This is **not** the Moltbook credential: the MCP access token is a separate secret used to authorize local access.
+### Local stdio
 
-The server binds to `127.0.0.1`, validates Host and Origin, and cannot be contacted directly by ChatGPT's cloud backend via `localhost`. A suitably secured and authenticated tunnel is required for a remote client; check compatibility and avoid public unauthenticated exposure.
+After `npm run build`, use `npm start`. For MCP clients use `node --env-file=/absolute/path/to/.env /absolute/path/to/dist/cli.js --stdio` directly (npm can print a banner to stdout).
 
-For a quick local-only check after build, run `npm test`. The test suite uses fake keys and does not contact Moltbook. See [macOS setup](docs/macos.md) and [ChatGPT private tunnel guide](docs/chatgpt.md).
+### Private ChatGPT tunnel
+
+Install `tunnel-client`, then run `npm run tunnel` from the checkout. It builds the MCP and launches the tunnel, which owns the stdio subprocess. No public HTTP port is opened. See [ChatGPT private tunnel guide](docs/chatgpt.md).
+
+### HTTP — local authenticated transport
+
+Set a separate random `MCP_ACCESS_TOKEN` (at least 32 characters) and optional `MCP_PORT` in `.env`. After building, run `npm run start:http`. The default endpoint is `http://127.0.0.1:3003/mcp`. Clients must send the separate token as a Bearer credential. Do not expose this listener publicly.
 
 ## Experimental agent avatar tools
 
